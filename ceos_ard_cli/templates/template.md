@@ -227,21 +227,6 @@ Note~( if requirement[type].notes | length > 1)~s~( endif )~:
 ::: {#refs}
 :::
 
-~( if annexes )~
-&#12;
-
-## ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml#/annexes -->~( endif )~Annex~( if annexes | length > 1)~es~( endif )~
-
-~(   for annex in annexes )~
-
-### <!-- edit:~{ annex.filepath }~-->~{ annex.title }~ {#sec:annex-~{ annex.id | slugify }~ label="|~{ annex.title }~"}
-
-~{ annex.description | rstrip }~
-
-~(   endfor )~
-
-~( endif )~
-
 &#12;
 
 ## Document History
@@ -333,4 +318,19 @@ Document
 The history of the versions before ~{ changelog.oldest_version }~ is available in the older versions of this document, see the [CEOS-ARD website](https://ceos.org/ard/index.html#specs) or the [GitHub releases](https://github.com/ceos-org/ceos-ard/releases).
 
 ~(   endif )~
+~( endif )~
+
+~( if annexes )~
+&#12;
+
+## ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml#/annexes -->~( endif )~Annex~( if annexes | length > 1)~es~( endif )~
+
+~(   for annex in annexes )~
+
+### <!-- edit:~{ annex.filepath }~-->~{ annex.title }~ {#sec:annex-~{ annex.id | slugify }~ label="|~{ annex.title }~"}
+
+~{ annex.description | rstrip }~
+
+~(   endfor )~
+
 ~( endif )~

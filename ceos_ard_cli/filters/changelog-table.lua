@@ -5,10 +5,10 @@ The Markdown template emits the document history as fenced divs, so that the
 cells can contain arbitrary Markdown (lists, links, multiple paragraphs),
 which is not possible with Markdown pipe tables:
 
-::::: {.changelog columns="Date|Level|Building Block|Change|Editor" widths="0.11|0.08|0.22|0.44|0.15"}
+::::: {.changelog columns="Building Block|Change|Level" widths="0.25|0.65|0.10"}
 :::: {.entry}
 ::: {.cell}
-2026-08-27
+Requirement: [Cloud](#sec:cloud)
 :::
 ::: {.cell}
 ...
