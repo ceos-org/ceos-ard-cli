@@ -65,7 +65,8 @@ def write_file(file, content):
 
 def get_all_folders(folder, deep=True):
     folders = []
-    for f in Path(folder).iterdir():
+    # Sorted, as the order of the file system differs, e.g. which of two files is reported as the duplicate
+    for f in sorted(Path(folder).iterdir()):
         if f.is_dir():
             folders.append(f)
             if deep:
@@ -82,7 +83,7 @@ def get_all_files(folder, ext=".yaml", deep=True):
         return files
 
     files = []
-    for f in Path(folder).iterdir():
+    for f in sorted(Path(folder).iterdir()):
         if f.is_file() and f.name.endswith(ext):
             files.append(f)
         elif f.is_dir() and deep:
