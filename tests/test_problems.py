@@ -155,14 +155,18 @@ def test_json_output_has_one_problem_per_broken_link(tmp_path, command):
 
 
 @pytest.mark.parametrize("command", ["generate", "compile"])
-def test_json_output_names_the_line_of_a_template_that_fails_while_rendering(tmp_path, command):
+@pytest.mark.parametrize(
+    ("expression", "message"),
+    [("cycler.__init__.__globals__", "unsafe"), ('"Version " + 1', "can only concatenate str")],
+)
+def test_json_output_names_the_line_of_a_template_that_fails_while_rendering(tmp_path, command, expression, message):
     content(tmp_path, {"a": VALID})
-    write(tmp_path / "templates" / "template.md", "# Title\n\n~{ cycler.__init__.__globals__ }~\n")
+    write(tmp_path / "templates" / "template.md", f"# Title\n\n~{{ {expression} }}~\n")
 
     exit_code, problems = run_json(command, "A", "-i", str(tmp_path), "-o", str(tmp_path / "out" / "A"))
 
     assert exit_code == 1
-    assert [(p["file"], p["line"], "unsafe" in p["message"]) for p in problems] == [("templates/template.md", 3, True)]
+    assert [(p["file"], p["line"], message in p["message"]) for p in problems] == [("templates/template.md", 3, True)]
 
 
 def test_json_output_of_problems_without_a_file(tmp_path):

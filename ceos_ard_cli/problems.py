@@ -8,7 +8,7 @@ from contextvars import ContextVar
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from jinja2 import TemplateError, TemplateSyntaxError
+from jinja2 import TemplateSyntaxError
 from strictyaml.ruamel.error import MarkedYAMLError
 
 from .strictyaml.errors import ReferencedFileError, explain
@@ -54,12 +54,13 @@ def to_problem(error, input_dir: Path, file: str | None = None, pfs: str | None 
         return Problem(file=file, pfs=pfs, message=message)
     if isinstance(error, TemplateSyntaxError) and error.name and (input_dir / "templates" / error.name).is_file():
         return Problem(file=f"templates/{error.name}", line=error.lineno, message=error.message)
-    if isinstance(error, TemplateError) and (location := template_location(error, input_dir)):
+    # Also Python's errors, e.g. a division by zero; validate passes some problems as text
+    if isinstance(error, Exception) and (location := template_location(error, input_dir)):
         return Problem(file=location[0], line=location[1], message=str(error))
     return Problem(file=file, pfs=pfs, message=str(error))
 
 
-def template_location(error: TemplateError, input_dir: Path) -> tuple[str, int] | None:
+def template_location(error: Exception, input_dir: Path) -> tuple[str, int] | None:
     """Where a template of the input directory raised a runtime error: Jinja puts its frames into the traceback."""
     templates = Path(input_dir).resolve() / "templates"
     location = None
