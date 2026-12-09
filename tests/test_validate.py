@@ -1,6 +1,7 @@
 """Tests for the validate command."""
 
 import json
+from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
@@ -211,8 +212,11 @@ def run_json(*args):
     return result.exit_code, json.loads(result.stdout)
 
 
-def test_json_output(tmp_path):
+def test_json_output(tmp_path, monkeypatch):
     content(tmp_path, {"a": VALID, "b": VALID.replace("{id}", "a")})
+    # File systems list files in any order, e.g. b.yaml before a.yaml
+    iterdir = Path.iterdir
+    monkeypatch.setattr(Path, "iterdir", lambda self: reversed(list(iterdir(self))))
 
     exit_code, problems = run_json("-i", str(tmp_path))
 
