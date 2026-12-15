@@ -6,6 +6,7 @@ import pytest
 from jinja2 import UndefinedError
 
 from ceos_ard_cli.utils.files import fix_path
+from ceos_ard_cli.utils.sources import TOKEN
 from ceos_ard_cli.utils.template import (
     FILTERS_DIR,
     TEMPLATES_DIR,
@@ -35,6 +36,10 @@ def write(path, content):
     return path
 
 
+# The attributes of a marker for a text whose file doesn't exist, see utils/sources.py
+UNKNOWN = f'{{ceos-ard="{TOKEN} r"}}'
+
+
 def context(**overrides):
     data = {
         "id": "SR",
@@ -52,6 +57,8 @@ def context(**overrides):
         "introduction": [],
         "annexes": [],
         "changelog": None,
+        "pfs_file": None,
+        "pfs_files": {},
     }
     data.update(overrides)
     return data
@@ -128,7 +135,8 @@ def test_document_sections_are_rendered_with_edit_links(tmp_path):
         ("introduction", "This section aims to ..."),
     ]:
         section = sections[id]
-        assert f"## <!-- edit:{section['filepath']} -->{section['title']}\n" in markdown
+        mark = f'{{ceos-ard="{TOKEN} h 1 - sections/document/{id}.md"}}'
+        assert f"## <!-- edit:{section['filepath']} -->{section['title']} {mark}\n" in markdown
         assert text in markdown
     assert "Product Family Specification, Optical, Surface Reflectance" in markdown
 
@@ -152,8 +160,9 @@ def test_only_drafts_say_that_drafts_have_no_history(tmp_path, stable, draft):
 def test_headings_remain_without_document_sections(tmp_path):
     markdown = read_template(tmp_path).render(**context(document=read_document_sections(tmp_path)))
 
-    assert "## Document Status\n" in markdown
-    assert "## Introduction\n" in markdown
+    mark = f' {{ceos-ard="{TOKEN} h 0 - -"}}'
+    assert f"## Document Status{mark}\n" in markdown
+    assert f"## Introduction{mark}\n" in markdown
     assert "Draft Version" not in markdown
     assert "sections/document" not in markdown
 
@@ -273,9 +282,12 @@ def test_only_single_pfs_documents_link_to_the_fields_of_their_document_yaml(tmp
         ("## ", "#/references", "References"),
         ("## ", "#/annexes", "Annex"),
     ]
+    editable = read_template(tmp_path).render(**{**data, "editable": True}, document=read_document_sections(tmp_path))
+    mark = f' {{ceos-ard="{TOKEN} h 0 - -"}}'
     for level, pointer, heading in headings:
         marker = "" if combined else f"<!-- edit:pfs/SR/document.yaml{pointer} -->"
-        assert f"\n{level}{marker}{heading}\n" in markdown
+        assert f"\n{level}{marker}{heading}{mark}\n" in markdown
+        assert f"\n{level}{marker}{heading}\n" in editable
     assert ("pfs/SR/document.yaml" in markdown) is not combined
 
 
@@ -290,8 +302,10 @@ def test_multiline_glossary_descriptions_stay_in_their_definition(tmp_path):
 
     markdown = read_template(tmp_path).render(**context(glossary=glossary, document=read_document_sections(tmp_path)))
 
-    assert "One\n:   Wrapped\n    line.\n" in markdown
-    assert "Two\n\n:   First paragraph.\n\n    Second paragraph.\n\n    - item\n" in markdown
+    assert f"One\n:   ::: {UNKNOWN}\n    :::\n    Wrapped\n    line.\n" in markdown
+    assert (
+        f"Two\n\n:   ::: {UNKNOWN}\n    :::\n    First paragraph.\n\n    Second paragraph.\n\n    - item\n" in markdown
+    )
 
 
 def test_multiline_notes_stay_in_their_list_item(tmp_path):
@@ -311,6 +325,8 @@ def test_multiline_notes_stay_in_their_list_item(tmp_path):
 
     assert "10. First paragraph.\n\n    Second paragraph.\n\n    - item\n" in markdown
     assert "| `x` | Title with a break |" in markdown
+    markdown = read_template(tmp_path).render(**{**data, "editable": False}, document=read_document_sections(tmp_path))
+    assert f"10. ::: {UNKNOWN}\n    :::\n    First paragraph.\n\n    Second paragraph.\n\n    - item\n" in markdown
 
 
 def test_multiline_applies_to_of_combined_documents_stays_in_its_list_item(tmp_path):
@@ -318,7 +334,10 @@ def test_multiline_applies_to_of_combined_documents_stays_in_its_list_item(tmp_p
 
     markdown = read_template(tmp_path).render(**data, document=read_document_sections(tmp_path))
 
-    assert "- **A**: First paragraph.\n\n  Second paragraph.\n\n  - item\n- **B**: Single.\n" in markdown
+    assert (
+        f"- ::: {UNKNOWN}\n  :::\n  **A**: First paragraph.\n\n  Second paragraph.\n\n  - item\n"
+        f"- ::: {UNKNOWN}\n  :::\n  **B**: Single.\n"
+    ) in markdown
 
 
 def test_titles_are_read_as_a_single_line():

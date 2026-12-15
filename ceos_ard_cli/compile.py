@@ -14,6 +14,16 @@ from .schema import REFERENCE_PATH, get_empty_requirement_part
 from .utils.deprecation import describe, find_deprecated_blocks
 from .utils.files import check_no_symlinks, content_file, fix_path, read_file, write_file
 from .utils.pfs import read_pfs
+from .utils.sources import (
+    append_sources,
+    child,
+    join_sources,
+    origin,
+    part_sources,
+    pointer,
+    set_sources,
+    with_sources,
+)
 from .utils.template import read_document_sections, read_template
 
 # Marks an assets folder in the output as a copy made by the CLI, which may be purged
@@ -263,64 +273,69 @@ def combine_pfs(multi_pfs):
     return data
 
 
-def deep_replace(base, overrides):
-    """Deep merge where override values replace base values."""
+def deep_replace(base, overrides, source=None):
+    """Deep merge where override values replace base values, `source` is where the overrides come from."""
     result = base.copy()
     for key, value in overrides.items():
         if key in result and isinstance(result[key], dict) and isinstance(value, dict):
-            result[key] = deep_replace(result[key], value)
+            result[key] = deep_replace(result[key], value, source and child(source, key))
         else:
-            result[key] = value
+            result[key] = set_sources(result, key, value, source and child(source, key))
     return result
 
 
-def deep_append(base, additions):
+def deep_append(base, additions, source=None):
     """
-    Deep merge where addition values are appended to base values.
+    Deep merge where addition values are appended to base values, `source` is where the additions come from.
 
     If there's no logical way to append (e.g., boolean values), the addition value replaces the base value.
     """
     result = base.copy()
     for key, value in additions.items():
+        added = source and child(source, key)
         if key not in result:
-            result[key] = value
+            result[key] = set_sources(result, key, value, added)
         elif isinstance(result[key], str) and isinstance(value, str):
             if len(result[key]) > 0:
                 # Append to Markdown lists with a single newline.
                 # Otherwise, use two newlines to create a separate paragraph
-                if re.match(r"^\s*[-*]\s+", value):
-                    result[key] += "\n" + value
-                else:
-                    result[key] += "\n\n" + value
+                separator = "\n" if re.match(r"^\s*[-*]\s+", value) else "\n\n"
+                result[key] += separator + value
+                append_sources(result, key, value, added, separator)
             else:
-                result[key] = value
+                result[key] = set_sources(result, key, value, added)
         elif isinstance(result[key], list) and isinstance(value, list):
             result[key] = result[key] + value
+            append_sources(result, key, value, added)
         elif isinstance(result[key], dict) and isinstance(value, dict):
-            result[key] = deep_append(result[key], value)
+            result[key] = deep_append(result[key], value, added)
         else:
-            result[key] = value
+            result[key] = set_sources(result, key, value, added)
     return result
 
 
-def resolve_ref(item):
-    """Resolve a single ref/replace/append pattern into a flat structure."""
+def resolve_ref(item, source=None):
+    """Resolve a single ref/replace/append pattern into a flat structure, `source` is where the pattern is."""
     if isinstance(item, dict) and "ref" in item:
         result = item["ref"]
+        if source and (item.get("replace") or item.get("append")) and result.get("filepath"):
+            result = with_sources(result, origin(result["filepath"]))
         if item.get("replace"):
-            result = deep_replace(result, item["replace"])
+            result = deep_replace(result, item["replace"], source and child(source, "replace"))
         if item.get("append"):
-            result = deep_append(result, item["append"])
+            result = deep_append(result, item["append"], source and child(source, "append"))
         return result
     return item
 
 
-def resolve_refs(data):
-    """Resolve all ref/replace/append patterns in PFS data."""
-    for block in data["requirements"]:
-        block["category"] = resolve_ref(block["category"])
+def resolve_refs(data, file=None):
+    """Resolve all ref/replace/append patterns in PFS data, `file` is the PFS document."""
+    for i, block in enumerate(data["requirements"]):
+        category = file and origin(file, pointer("requirements", i, "category"))
+        block["category"] = resolve_ref(block["category"], category)
         for idx, req in enumerate(block["requirements"]):
-            block["requirements"][idx] = resolve_ref(req)
+            source = file and origin(file, pointer("requirements", i, "requirements", idx))
+            block["requirements"][idx] = resolve_ref(req, source)
     return data
 
 
@@ -329,11 +344,14 @@ def read_data(
 ) -> dict:
     """The data for the template of one PFS or of several PFS combined."""
     multi_pfs = {}
+    files = {}
     for p in pfs:
         # read the PFS information,
         # resolve ref/replace/append patterns and
         # move the glossary and references to the top level
-        multi_pfs[p] = bubble_up(resolve_refs(read_pfs(p, input_dir)))
+        document = read_pfs(p, input_dir)
+        files[p] = fix_path(content_file(input_dir, f"pfs/{p}/document.yaml"))
+        multi_pfs[p] = bubble_up(resolve_refs(document, files[p]))
         if warn:
             for block in find_deprecated_blocks(multi_pfs[p]):
                 report(f"WARNING [{p}]: {describe(block)} is deprecated", deprecation(block, input_dir, p))
@@ -345,6 +363,9 @@ def read_data(
         data["combined"] = False
 
     data["stable"] = stable
+    # The PFS documents, by their titles for the fields of combined documents
+    data["pfs_file"] = files[pfs[0]] if len(pfs) == 1 else None
+    data["pfs_files"] = {multi_pfs[p]["title"]: files[p] for p in pfs}
 
     if isinstance(data["authors"], list):
         # Convert list of authors to Markdown
@@ -494,13 +515,16 @@ def merge_bibtex(data, input_dir: Path) -> str:
     return "\n".join(read_file(content_file(input_dir, REFERENCE_PATH.format(id=ref))) for ref in data["references"])
 
 
-def append_requirement(target, req):
-    if len(target["description"]) > 0:
+def append_requirement(target, req, sources=None):
+    joined = len(target["description"]) > 0
+    if joined:
         target["description"] += "\n\n" + req["description"]
     else:
         target["description"] = req["description"]
     target["notes"].extend(req["notes"])
     target["metadata"].update(req["metadata"])
+    if sources is not None:
+        join_sources(target, joined, req, sources)
 
 
 def compile_markdown(data, out, editable, input_dir: Path, **options):
@@ -536,11 +560,11 @@ def render_markdown(
                 if subreq.get("optional", False):
                     if goal is None:
                         goal = get_empty_requirement_part()
-                    append_requirement(goal, subreq)
+                    append_requirement(goal, subreq, part_sources(req, reqname))
                 else:
                     if threshold is None:
                         threshold = get_empty_requirement_part()
-                    append_requirement(threshold, subreq)
+                    append_requirement(threshold, subreq, part_sources(req, reqname))
 
             req["threshold"] = threshold
             req["goal"] = goal

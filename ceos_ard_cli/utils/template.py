@@ -17,6 +17,7 @@ from jinja2.sandbox import ImmutableSandboxedEnvironment
 from ..schema import DOCUMENT_SECTION_PATH, DOCUMENT_SECTIONS
 from .files import content_file, fix_path, read_file
 from .requirement import slugify
+from .sources import Sources, escape
 
 TEMPLATES_DIR = Path(__file__).parent.parent / "templates"
 FILTERS_DIR = Path(__file__).parent.parent / "filters"
@@ -68,7 +69,9 @@ def _template_environment(input_dir: Path, strict: bool, overrides: frozenset) -
     )
     env.filters["rstrip"] = lambda x: x.rstrip()
     env.filters["slugify"] = slugify
+    env.filters["attribute"] = escape
     env.globals["table_cell"] = table_cell
+    env.globals.update(Sources(input_dir).globals())
     return env
 
 

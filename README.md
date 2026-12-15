@@ -185,6 +185,7 @@ The JSON is the only output on stdout, the progress goes to stderr.
 
 - `file` is relative to the input folder. Problems that belong to a PFS but not to a file (e.g. pandoc warnings) have `pfs` instead.
   Problems that belong to neither, e.g. of a combined document, have none of the two.
+  Problems in a text of a template that marks the sources of the texts (see [Sources in the HTML](docs/html.md)) have the file `templates/template.md` if the input folder replaces the template, otherwise `pfs`.
 - `line` and `column` start at 1 and are only given where known.
 - `severity` is `error` or `warning`.
 
@@ -205,6 +206,8 @@ The Markdown and HTML files mark the building blocks with comments, e.g. for an 
 - A `#` starts a [JSON pointer](https://www.rfc-editor.org/rfc/rfc6901#section-6) to the field that the part of the document shows,
   evaluated against the parsed YAML. IDs and PFS names can't contain `#`.
 - The fields of a PFS's `document.yaml` are only marked in single-PFS documents.
+
+The HTML also tells for each text which file and field it comes from, see [Sources in the HTML](docs/html.md).
 
 ## Document history
 
@@ -261,6 +264,7 @@ This also applies to the bibliography, e.g. `url` fields. A link like `www.examp
 
 - Raw HTML and other raw output (e.g. ` ```{=html} `), except for HTML comments.
 - Attributes other than `width` and `height` (e.g. `{width=50%}` on an image), and `label`, `columns` and `widths`, which the template uses.
+  Only the template can set the attributes that tell where a text comes from, see [Sources in the HTML](docs/html.md).
 - Metadata other than the front matter of `template.md`, so the content can't add e.g. `css`.
 - IDs and `@title:` references that point outside of the input folder.
 - Symbolic links in the input folder. Only top-level folders that start with a dot (e.g. `.venv`) and `node_modules` may contain links.
