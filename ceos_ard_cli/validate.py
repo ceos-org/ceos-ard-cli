@@ -12,6 +12,7 @@ from .problems import WARNING, Problem, content_problem, deprecation, to_problem
 from .schema import DOCUMENT_SECTION_PATH, DOCUMENT_SECTIONS, GLOSSARY, REQUIREMENT, SECTION
 from .utils.deprecation import describe, find_deprecated_blocks
 from .utils.files import FILE_CACHE, check_no_symlinks, fix_path, get_all_files, get_all_folders
+from .utils.sources import TOKEN, TOKEN_IN_TEXT
 from .utils.template import FILTERS_DIR, check_template, read_document_section, used_document_sections
 from .utils.yaml import read_yaml
 
@@ -42,7 +43,7 @@ def _run_pandoc(args: list[str], markdown: str, input_dir: Path) -> list[str]:
             input=markdown,
             # The filters resolve relative paths from the input folder, as in `generate`
             cwd=input_dir,
-            env=pandoc_env(input_dir),
+            env=pandoc_env(input_dir, TOKEN in markdown),
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -50,7 +51,9 @@ def _run_pandoc(args: list[str], markdown: str, input_dir: Path) -> list[str]:
         )
     except subprocess.TimeoutExpired:
         return [f"pandoc took longer than {CHECK_TIMEOUT} seconds"]
-    return [] if result.returncode == 0 else pandoc_errors(result.stderr)
+    if result.returncode != 0:
+        return pandoc_errors(result.stderr)
+    return [TOKEN_IN_TEXT] if TOKEN in result.stdout else []
 
 
 def check_rendering(data: dict, input_dir: Path, pfs: str | None = None) -> list[tuple[str, Problem]]:
@@ -69,8 +72,8 @@ def check_rendering(data: dict, input_dir: Path, pfs: str | None = None) -> list
                 problem = Problem(pfs=pfs, message=f"template ({kind}): {e}")
             errors.append((f"template ({kind}): {e}", problem))
             continue
-        # The editable document has all the content of the read-only one, and names the building blocks
-        if editable and shutil.which("pandoc"):
+        # The read-only document has all the content of the editable one, and tells where each text comes from
+        if not editable and shutil.which("pandoc"):
             for line in check_content(markdown, input_dir, bibtex):
                 errors.append((f"content: {line}", content_problem(line, input_dir, pfs)))
     return errors

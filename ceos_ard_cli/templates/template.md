@@ -30,34 +30,56 @@ secPrefixTemplate: $$i$$
 nocite: |
   @*
 ---
+~# The texts of the content, with attributes that tell where they come from, see docs/html.md of the CLI.
+   Only the read-only document has them, the editable one is for Word, which doesn't use them. #~
+~( macro fenced(text, attributes) )~
+~(   if text | trim and editable )~
+~{ text | rstrip }~
+
+~(   elif text | trim )~
+::: ~{ open(attributes) }~
+~{ text | rstrip }~
+
+~{ close() }~:::
+
+~(   endif )~
+~( endmacro )~
+~( macro texts(target, field) )~
+~(   if editable )~
+~{     fenced(target[field], "") }~
+~(   else )~
+~(     for text, attributes in sources(target, field) )~
+~{       fenced(text, attributes) }~
+~(     endfor )~
+~(   endif )~
+~( endmacro )~
 
 ![](assets/CEOS_logo_colour_black_text_right.png)
 
-# ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml -->~( endif )~CEOS-ARD - ~{ type }~ - ~{ title }~
+# ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml -->~( endif )~CEOS-ARD - ~{ type }~ - ~{ title }~~{ heading(0, "-", braces=true) }~
 
 &nbsp;
 
 ~( if not stable and document.draft )~
-## <!-- edit:~{ document.draft.filepath }~ -->~{ document.draft.title }~
+## <!-- edit:~{ document.draft.filepath }~ -->~{ document.draft.title }~~{ heading(1, "-", document.draft, braces=true) }~
 
-~{ document.draft.description }~
-
+~{ fenced(document.draft.description, source(document.draft)) }~
 ~( endif )~
-## ~( if document.status )~<!-- edit:~{ document.status.filepath }~ -->~{ document.status.title }~~( else )~Document Status~( endif )~
+## ~( if document.status )~<!-- edit:~{ document.status.filepath }~ -->~{ document.status.title }~~{ heading(1, "-", document.status, braces=true) }~~( else )~Document Status~{ heading(0, "-", braces=true) }~~( endif )~
 
 
 Product Family Specification, ~{ type }~, ~{ title }~
 
 ~( if document.status )~
-~{ document.status.description }~
+~{ fenced(document.status.description, source(document.status)) }~
 ~( endif )~
 
-## ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml#/authors -->~( endif )~Contributing Authors
+## ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml#/authors -->~( endif )~Contributing Authors~{ heading(0, "-", braces=true) }~
 
 ~( if combined )~
 See the authors list in the separate PFS documents.
 ~( else )~
-~{ authors }~
+~{ fenced(authors, source(pfs_file, "/authors")) }~
 ~( endif )~
 
 &#12;
@@ -68,12 +90,11 @@ See the authors list in the separate PFS documents.
 &#12;
 
 ~( if document.definition )~
-## <!-- edit:~{ document.definition.filepath }~ -->~{ document.definition.title }~
+## <!-- edit:~{ document.definition.filepath }~ -->~{ document.definition.title }~~{ heading(1, "-", document.definition, braces=true) }~
 
-~{ document.definition.description }~
-
+~{ fenced(document.definition.description, source(document.definition)) }~
 ~( endif )~
-## ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml -->~( endif )~Description
+## ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml -->~( endif )~Description~{ heading(0, "-", braces=true) }~
 
 **Product Family Specification:**
 ~{type}~, ~{ title }~ (~{ id }~)
@@ -82,50 +103,70 @@ See the authors list in the separate PFS documents.
 ~{ version }~
 
 ~( if applies_to )~
+~(   if not editable )~
+~# Without attributes, so that sanitize.lua checks the `:::` lines in the text #~
+::: ~{ open(wrapper(), pfs_file) }~
+~(   endif )~
 **Applies to:**
 ~(   if combined and applies_to is mapping )~
 
 ~(     for key, value in applies_to.items() )~
+~(       if editable )~
 - **~{ key }~**: ~{ value | indent(2) }~
+~(       else )~
+- ::: ~{ marker(source(pfs_files[key], "/applies_to")) }~
+  :::
+  **~{ inline(key, source(pfs_files[key], "/title")) }~**: ~{ value | indent(2) }~
+~(       endif )~
 ~(     endfor )~
 ~(   else )~
-~{     applies_to }~
+~{     inline(applies_to, source(pfs_file, "/applies_to"), true) }~
+~(   endif )~
+~(   if not editable )~
+
+~{ close() }~:::
 ~(   endif )~
 ~( endif )~
 
 ~( if background )~
 
-## ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml#/background -->~( endif )~Background
+## ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml#/background -->~( endif )~Background~{ heading(0, "-", braces=true) }~
 
 ~(   if combined )~
 ~(     for key, value in background.items() )~
-### ~{ key }~
+### ~{ key }~~{ heading(0, "-", pfs_files[key], "/title", braces=true) }~
 
-~{       value }~
-
+~{       fenced(value, source(pfs_files[key], "/background")) }~
 ~(     endfor )~
 ~(   else )~
-~{     background }~
+~{     fenced(background, source(pfs_file, "/background")) }~
 ~(   endif )~
 ~( endif )~
 
 &#12;
 
-## ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml#/glossary -->~( endif )~Definitions and Abbreviations
+## ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml#/glossary -->~( endif )~Definitions and Abbreviations~{ heading(0, "-", braces=true) }~
 
 ~( for term in glossary )~
 <!-- edit:~{ term.filepath }~ -->
-~{ term.term }~
+~{ inline(term.term, source(term, "term"), true) }~
 ~# A blank line makes the definition loose, otherwise pandoc renders its paragraphs as one #~
 ~( if "\n\n" in term.description | rstrip )~
 
 ~( endif )~
+~( if editable )~
 :   ~{ term.description | rstrip | indent(4) }~
+~( else )~
+~# A marker, as a div around the definition would add a paragraph #~
+:   ::: ~{ marker(source(term, "description")) }~
+    :::
+    ~{ term.description | rstrip | indent(4) }~
+~( endif )~
 
 ~( endfor )~
 &#12;
 
-## ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml#/requirements -->~( endif )~Requirements
+## ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml#/requirements -->~( endif )~Requirements~{ heading(0, "-", braces=true) }~
 
 **WARNING:** The section numbers in front of the title (e.g. 1.1) are not stable and may change or may be removed at any time.
 Do **not** use the numbers to refer back to specific requirements!
@@ -135,16 +176,15 @@ Instead, use the textual identifier that is provided below the title.
 
 ~( for block in requirements )~
 ~( set i = loop.index )~
-### <!-- edit:~{ block.category.filepath }~-->`~{ i }~.` ~{ block.category.title }~ {#sec:~{ block.category.id }~ label="|~{ block.category.title }~"}
+### <!-- edit:~{ block.category.filepath }~-->`~{ i }~.` ~{ block.category.title }~ {#sec:~{ block.category.id }~ label="|~{ block.category.title | attribute }~"~{ heading(3, "c", block.category, "title") }~}
 
-~{ block.category.description | rstrip }~
-
+~{ texts(block.category, "description") }~
 ~(   for requirement in block.requirements )~
 ~(     if loop.index != 1 )~
 ---
-~(     endif )~
 
-#### <!-- edit:~{ requirement.filepath }~-->`~{ i }~.~{ loop.index }~.` ~{ requirement.title }~ {#sec:~{ requirement.uid }~ label="|~{ block.category.title }~: ~{ requirement.title }~"}
+~(     endif )~
+#### <!-- edit:~{ requirement.filepath }~-->`~{ i }~.~{ loop.index }~.` ~{ requirement.title }~ {#sec:~{ requirement.uid }~ label="|~{ block.category.title | attribute }~: ~{ requirement.title | attribute }~"~{ heading(3, "q", requirement, "title") }~}
 
 Identifier: `~{ requirement.uid }~`
 
@@ -154,20 +194,28 @@ Applies to: ~{ ", ".join(requirement.applies_to) }~
 
 ~(     if requirement.description | rstrip )~
 
-~{ requirement.description | rstrip }~
+~{ texts(requirement, "description") }~
 ~(     endif )~
 ~(     for type in ['threshold', 'goal'] )~
 
-##### ~{ type|title }~ requirements:
+##### ~{ type|title }~ requirements:~{ heading(0, "p:" ~ type, braces=true) }~
 
 ~(       if requirement[type] )~
-~{ requirement[type].description | rstrip }~
+~{ texts(requirement[type], "description") }~
 
 ~(         if requirement[type].notes )~
 Note~( if requirement[type].notes | length > 1)~s~( endif )~:
 
-~(           for note in requirement[type].notes )~
-~{ loop.index }~. ~{ note | indent(loop.index | string | length + 2) }~
+~(           for note, attributes in sources(requirement[type], "notes") )~
+~(             set indentation = " " * (loop.index | string | length + 2) )~
+~(             if editable )~
+~{ loop.index }~. ~{ note | indent(indentation | length) }~
+~(             else )~
+~# A marker, as a div around the note would add a paragraph #~
+~{ loop.index }~. ::: ~{ marker(attributes) }~
+~{ indentation }~:::
+~{ indentation }~~{ note | indent(indentation | length) }~
+~(             endif )~
 ~(           endfor )~
 
 ~(         endif )~
@@ -177,6 +225,7 @@ Note~( if requirement[type].notes | length > 1)~s~( endif )~:
 <!-- *None* -->
 
 ~(       endif )~
+
 ~(     endfor )~
 ~(     if editable )~
 ##### Assessment:
@@ -187,7 +236,9 @@ Note~( if requirement[type].notes | length > 1)~s~( endif )~:
 - Recommended Requirement Modification:
 
 ~(     endif )~
+
 ~(   endfor )~
+
 ~( endfor )~
 &#12;
 
@@ -207,29 +258,28 @@ Note~( if requirement[type].notes | length > 1)~s~( endif )~:
 &#12;
 ~( endif )~
 
-## ~( if document.introduction )~<!-- edit:~{ document.introduction.filepath }~ -->~{ document.introduction.title }~~( else )~Introduction~( endif )~
+## ~( if document.introduction )~<!-- edit:~{ document.introduction.filepath }~ -->~{ document.introduction.title }~~{ heading(1, "-", document.introduction, braces=true) }~~( else )~Introduction~{ heading(0, "-", braces=true) }~~( endif )~
 
 
 ~( if document.introduction )~
-~{ document.introduction.description }~
+~{ fenced(document.introduction.description, source(document.introduction)) }~
 ~( endif )~
 
 ~( for section in introduction )~
-### <!-- edit:~{ section.filepath }~-->~{ section.title }~ {#sec:intro-~{ section.id | slugify }~ label="|~{ section.title }~"}
+### <!-- edit:~{ section.filepath }~-->~{ section.title }~ {#sec:intro-~{ section.id | slugify }~ label="|~{ section.title | attribute }~"~{ heading(1, "-", section, "title") }~}
 
-~{ section.description | rstrip }~
-
+~{ texts(section, "description") }~
 ~( endfor )~
 &#12;
 
-## ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml#/references -->~( endif )~References
+## ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml#/references -->~( endif )~References~{ heading(0, "-", braces=true) }~
 
 ::: {#refs}
 :::
 
 &#12;
 
-## Document History
+## Document History~{ heading(0, "-", braces=true) }~
 
 ~( if combined )~
 See the document history in the separate PFS documents.
@@ -249,7 +299,7 @@ Editorial changes are not listed.
 
 ~(   endif )~
 ~(   for v in changelog.versions )~
-### Version ~{ v.version }~ (~( if v.released )~~{ v.date }~~( else )~unreleased draft~( endif )~)
+### Version ~{ v.version }~ (~( if v.released )~~{ v.date }~~( else )~unreleased draft~( endif )~)~{ heading(0, "-", braces=true) }~
 
 ~(     if v.initial )~
 This is the first version of this document.
@@ -289,16 +339,18 @@ This version only contains editorial changes.
 ::: {.cell}
 ~(         if row.block.kind == "Document" )~
 Document
-~(         elif row.block.anchor )~
-~{ row.block.kind }~: [~{ row.block.title }~](~{ row.block.anchor }~)
 ~(         else )~
-~{ row.block.kind }~: ~{ row.block.title }~
+~(           set title = inline(row.block.title, source(row.block.filepath, "/term" if row.block.kind == "Glossary term" else "/title")) )~
+~(           if row.block.anchor )~
+~{ row.block.kind }~: [~{ title }~](~{ row.block.anchor }~)
+~(           else )~
+~{ row.block.kind }~: ~{ title }~
+~(           endif )~
 ~(         endif )~
 :::
 ::: {.cell}
 ~(         for e in row.changes )~
-~{ e.change }~
-
+~{ fenced(e.change, source(e.block.filepath, "/changes/" ~ e.index ~ "/change")) }~
 ~(         endfor )~
 :::
 ::: {.cell}
@@ -323,14 +375,13 @@ The history of the versions before ~{ changelog.oldest_version }~ is available i
 ~( if annexes )~
 &#12;
 
-## ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml#/annexes -->~( endif )~Annex~( if annexes | length > 1)~es~( endif )~
+## ~( if not combined )~<!-- edit:pfs/~{ id }~/document.yaml#/annexes -->~( endif )~Annex~( if annexes | length > 1)~es~( endif )~~{ heading(0, "-", braces=true) }~
 
 ~(   for annex in annexes )~
 
-### <!-- edit:~{ annex.filepath }~-->~{ annex.title }~ {#sec:annex-~{ annex.id | slugify }~ label="|~{ annex.title }~"}
+### <!-- edit:~{ annex.filepath }~-->~{ annex.title }~ {#sec:annex-~{ annex.id | slugify }~ label="|~{ annex.title | attribute }~"~{ heading(1, "-", annex, "title") }~}
 
-~{ annex.description | rstrip }~
-
+~{ texts(annex, "description") }~
 ~(   endfor )~
 
 ~( endif )~

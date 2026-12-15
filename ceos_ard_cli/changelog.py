@@ -437,10 +437,13 @@ def parse_date(value, where):
 def make_entries(changes, block, history):
     if not isinstance(changes, list):
         return []
-    changes = [change for change in changes if isinstance(change, dict)]
+    indexes = [index for index, change in enumerate(changes) if isinstance(change, dict)]
+    changes = [changes[index] for index in indexes]
     commits = history.merge_commits(block["filepath"], changes)
     return [
         {
+            # the position in the changes of the building block, for the attributes of the template
+            "index": index,
             "date": parse_date(change.get("date"), block["filepath"]),
             "level": change.get("level"),
             "change": (change.get("change") or "").rstrip(),
@@ -449,7 +452,7 @@ def make_entries(changes, block, history):
             "commit": commit,
             "block": block,
         }
-        for change, commit in zip(changes, commits, strict=True)
+        for index, change, commit in zip(indexes, changes, commits, strict=True)
     ]
 
 

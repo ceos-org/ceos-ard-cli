@@ -210,6 +210,7 @@ def update_references(container, alias, anchor):
     for field in ("description", "background", "applies_to"):
         if field in container:
             container[field] = replace(container[field])
+            update_sources(container, field, replace)
 
     parts = container.get("requirements")
     if isinstance(parts, dict):
@@ -223,3 +224,18 @@ def update_references(container, alias, anchor):
 def update_part_references(part, replace):
     part["description"] = replace(part["description"])
     part["notes"] = replace(part.get("notes", []))
+    update_sources(part, "description", replace)
+
+
+def update_sources(container, field, replace):
+    """The texts of the segments of a field, which must match the field, see utils/sources.py."""
+    segments = (container.get("sources") or {}).get(field)
+    if segments and isinstance(container[field], str):
+        container["sources"] = {**container["sources"], field: [update_segment(s, replace) for s in segments]}
+
+
+def update_segment(segment, replace):
+    segment = {**segment, "text": replace(segment["text"])}
+    if "items" in segment:
+        segment["items"] = [{**item, "text": replace(item["text"])} for item in segment["items"]]
+    return segment

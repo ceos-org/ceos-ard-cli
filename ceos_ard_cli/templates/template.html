@@ -94,7 +94,8 @@
       padding-left: 1.7em;
       margin-top: 1em;
     }
-    li > ol, li > ul {
+    /* The text of a note is in a div that tells where it comes from */
+    li > ol, li > ul, li > [data-source] > ol, li > [data-source] > ul {
       margin-top: 0;
     }
     blockquote {
